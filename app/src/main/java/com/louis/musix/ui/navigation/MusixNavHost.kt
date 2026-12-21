@@ -52,13 +52,16 @@ fun MusixNavHost(
         navController.navigate(Routes.Artist.createRoute(name))
     }
 
-    /** Navigates to the album page. */
+    /**
+     * Navigates to the album page. The album's own credited artist wins over
+     * [artistName] (the artist-page search label), which is only a fallback.
+     */
     fun openAlbum(album: ArtistAlbum, artistName: String) {
         navController.navigate(
             Routes.AlbumDetail.createRoute(
                 name        = album.name,
                 playlistUrl = album.playlistUrl,
-                artist      = artistName,
+                artist      = album.artist.ifBlank { artistName },
                 artworkUrl  = album.artworkUrl,
             )
         )

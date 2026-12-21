@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.louis.musix.data.newpipe.YouTubeRepository
 import com.louis.musix.domain.model.ArtistAlbum
 import com.louis.musix.domain.model.Song
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +41,8 @@ class AlbumDetailViewModel(
     /**
      * Loads the album tracks and, when the artist is known, the artist's other
      * albums. Called from a [LaunchedEffect] in [AlbumDetailScreen]; a repeated
-     * call for the same album (e.g. after a configuration change) is a no-op.
+     * call for an album that is loading or loaded (e.g. after a configuration
+     * change) is a no-op, while a failed load is retried.
      */
     fun loadAlbum(playlistUrl: String, artistName: String) {
         if (playlistUrl == loadedUrl) return
@@ -52,6 +54,7 @@ class AlbumDetailViewModel(
             launch {
                 try {
                     val songs = youtubeRepo.getAlbumTracks(playlistUrl)
+                    if (songs.isEmpty()) loadedUrl = null   // allow a retry
                     _uiState.update {
                         it.copy(
                             songs     = songs,
@@ -59,7 +62,10 @@ class AlbumDetailViewModel(
                             error     = if (songs.isEmpty()) "No tracks found in this album" else null,
                         )
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
+                    loadedUrl = null   // a failed load can be retried (e.g. after rotation)
                     _uiState.update {
                         it.copy(isLoading = false, error = e.localizedMessage ?: "Failed to load album")
                     }

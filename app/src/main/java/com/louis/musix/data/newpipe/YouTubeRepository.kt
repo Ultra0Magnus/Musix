@@ -19,6 +19,7 @@ private const val TAG               = "Musix.YouTube"
 private const val CACHE_TTL_MS      = 5 * 60 * 60 * 1000L  // 5 hours (YouTube URLs expire in ~6h)
 private const val ALBUM_CACHE_TTL_MS = 10 * 60 * 1000L      // 10 minutes (avoids re-fetching on nav back-and-forth)
 private const val MAX_RETRIES       = 2
+private const val MAX_ALBUM_PAGES   = 5                     // safety cap on playlist continuations
 
 class YouTubeRepository {
 
@@ -119,8 +120,9 @@ class YouTubeRepository {
         }
 
     /**
-     * Fetches the tracks of an album from its YouTube Music playlist URL.
-     * Returns only the first page (≈ 25 tracks) — sufficient for a standard album.
+     * Fetches the tracks of an album from its YouTube Music playlist URL,
+     * following continuation pages (up to [MAX_ALBUM_PAGES]) so the track
+     * count and total duration cover the whole album.
      * Cached in memory for [ALBUM_CACHE_TTL_MS].
      */
     suspend fun getAlbumTracks(playlistUrl: String): List<Song> =
@@ -132,8 +134,16 @@ class YouTubeRepository {
                 ?: run {
                     Log.d(TAG, "getAlbumTracks → $playlistUrl")
                     val info = PlaylistInfo.getInfo(youtube, playlistUrl)
-                    info.relatedItems
-                        .filterIsInstance<StreamInfoItem>()
+                    val items = info.relatedItems.filterIsInstance<StreamInfoItem>().toMutableList()
+                    var page = info.nextPage
+                    var pages = 1
+                    while (Page.isValid(page) && pages < MAX_ALBUM_PAGES) {
+                        val more = PlaylistInfo.getMoreItems(youtube, playlistUrl, page)
+                        items += more.items
+                        page = more.nextPage
+                        pages++
+                    }
+                    items
                         .map { it.toSong() }
                         .also {
                             Log.d(TAG, "${it.size} tracks in album")
@@ -298,6 +308,7 @@ class YouTubeRepository {
         return ArtistAlbum(
             id          = albumUrl,
             name        = name ?: "Unknown album",
+            artist      = uploaderName.orEmpty(),
             artworkUrl  = artwork,
             trackCount  = streamCount.toInt().coerceAtLeast(0),
             playlistUrl = albumUrl,
