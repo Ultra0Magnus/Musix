@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +51,7 @@ import org.koin.androidx.compose.koinViewModel
 
 /**
  * Artist page — hero record + two sections:
- *  1. Popular tracks (top 20 YouTube Music results)
+ *  1. Popular tracks (top [TOP_TRACKS_PREVIEW] shown, "Show more" reveals the rest)
  *  2. Albums (YouTube Music "music_albums" playlist)
  *
  * @param artistName   Artist name passed via navigation.
@@ -67,6 +72,10 @@ fun ArtistScreen(
     LaunchedEffect(artistName) {
         viewModel.loadArtist(artistName)
     }
+
+    var showAllTracks by rememberSaveable(artistName) { mutableStateOf(false) }
+    val visibleTracks =
+        if (showAllTracks) state.topSongs else state.topSongs.take(TOP_TRACKS_PREVIEW)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -152,13 +161,30 @@ fun ArtistScreen(
             }
             else -> {
                 itemsIndexed(
-                    items = state.topSongs,
+                    items = visibleTracks,
                     key   = { i, s -> "${i}_${s.id}" },
                 ) { index, song ->
                     SongRow(
                         song    = song,
                         onClick = { onSongClick(state.topSongs, index) },
                     )
+                }
+                if (state.topSongs.size > TOP_TRACKS_PREVIEW) {
+                    item(key = "toggle_tracks") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PillButton(
+                                text     = if (showAllTracks) "Show less" else "Show more",
+                                icon     = if (showAllTracks) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                outlined = true,
+                                onClick  = { showAllTracks = !showAllTracks },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -207,11 +233,14 @@ fun ArtistScreen(
     }
 }
 
+/** Number of popular tracks shown before "Show more". */
+private const val TOP_TRACKS_PREVIEW = 10
+
 // ── Local composables ─────────────────────────────────────────────────────────
 
 /** Album en disque 132 dp : pochette en étiquette + nom + nombre de pistes. */
 @Composable
-private fun AlbumRecord(
+internal fun AlbumRecord(
     album: ArtistAlbum,
     onClick: () -> Unit,
 ) {
