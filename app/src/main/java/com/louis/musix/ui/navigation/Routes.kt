@@ -27,10 +27,16 @@ sealed class Routes(val route: String) {
         fun createRoute(name: String) = "artist?name=${Uri.encode(name)}"
     }
 
-    // Phase 8 — album detail (YouTube Music playlist)
-    data object AlbumDetail : Routes("album?name={name}&url={url}") {
-        fun createRoute(name: String, playlistUrl: String) =
-            "album?name=${Uri.encode(name)}&url=${Uri.encode(playlistUrl)}"
+    // Album page (YouTube Music playlist). Artist and artwork are optional
+    // so the hero can render immediately, before the tracks load.
+    data object AlbumDetail : Routes("album?name={name}&url={url}&artist={artist}&art={art}") {
+        fun createRoute(
+            name: String,
+            playlistUrl: String,
+            artist: String = "",
+            artworkUrl: String = "",
+        ) = "album?name=${Uri.encode(name)}&url=${Uri.encode(playlistUrl)}" +
+            "&artist=${Uri.encode(artist)}&art=${Uri.encode(artworkUrl)}"
     }
 
     data object Settings : Routes("settings")

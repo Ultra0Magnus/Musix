@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.louis.musix.data.SelectedSongHolder
+import com.louis.musix.domain.model.ArtistAlbum
 import com.louis.musix.domain.model.Song
 import com.louis.musix.ui.screens.artist.AlbumDetailScreen
 import com.louis.musix.ui.screens.artist.ArtistScreen
@@ -49,6 +50,18 @@ fun MusixNavHost(
     /** Navigates to the artist page. */
     fun openArtist(name: String) {
         navController.navigate(Routes.Artist.createRoute(name))
+    }
+
+    /** Navigates to the album page. */
+    fun openAlbum(album: ArtistAlbum, artistName: String) {
+        navController.navigate(
+            Routes.AlbumDetail.createRoute(
+                name        = album.name,
+                playlistUrl = album.playlistUrl,
+                artist      = artistName,
+                artworkUrl  = album.artworkUrl,
+            )
+        )
     }
 
     NavHost(
@@ -123,11 +136,7 @@ fun MusixNavHost(
             ArtistScreen(
                 artistName   = artistName,
                 onSongClick  = { songs, index -> playFromList(songs, index) },
-                onAlbumClick = { album ->
-                    navController.navigate(
-                        Routes.AlbumDetail.createRoute(album.name, album.playlistUrl)
-                    )
-                },
+                onAlbumClick = { album -> openAlbum(album, artistName) },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -135,17 +144,26 @@ fun MusixNavHost(
         composable(
             route = Routes.AlbumDetail.route,
             arguments = listOf(
-                navArgument("name") { type = NavType.StringType; defaultValue = "" },
-                navArgument("url")  { type = NavType.StringType; defaultValue = "" },
+                navArgument("name")   { type = NavType.StringType; defaultValue = "" },
+                navArgument("url")    { type = NavType.StringType; defaultValue = "" },
+                navArgument("artist") { type = NavType.StringType; defaultValue = "" },
+                navArgument("art")    { type = NavType.StringType; defaultValue = "" },
             ),
         ) { backStackEntry ->
-            val albumName   = backStackEntry.arguments?.getString("name") ?: ""
-            val playlistUrl = backStackEntry.arguments?.getString("url")  ?: ""
+            val args        = backStackEntry.arguments
+            val albumName   = args?.getString("name")   ?: ""
+            val playlistUrl = args?.getString("url")    ?: ""
+            val artistName  = args?.getString("artist") ?: ""
+            val artworkUrl  = args?.getString("art")    ?: ""
             AlbumDetailScreen(
-                albumName   = albumName,
-                playlistUrl = playlistUrl,
-                onSongClick = { songs, index -> playFromList(songs, index) },
-                onBack      = { navController.popBackStack() },
+                albumName     = albumName,
+                playlistUrl   = playlistUrl,
+                artistName    = artistName,
+                artworkUrl    = artworkUrl,
+                onSongClick   = { songs, index -> playFromList(songs, index) },
+                onArtistClick = { name -> openArtist(name) },
+                onAlbumClick  = { album -> openAlbum(album, artistName) },
+                onBack        = { navController.popBackStack() },
             )
         }
         composable(Routes.Settings.route) {
