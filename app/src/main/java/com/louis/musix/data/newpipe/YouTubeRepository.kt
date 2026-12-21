@@ -35,6 +35,8 @@ class YouTubeRepository {
     private data class CacheEntry<T>(val value: T, val timestamp: Long = System.currentTimeMillis())
     private val albumsCache = mutableMapOf<String, CacheEntry<List<ArtistAlbum>>>()
     private val tracksCache = mutableMapOf<String, CacheEntry<List<Song>>>()
+    /** Albums whose track list was cut at [MAX_ALBUM_PAGES] (more pages remained). */
+    private val truncatedAlbums = mutableSetOf<String>()
 
     // ─── Search ────────────────────────────────────────────────────────────────
 
@@ -122,7 +124,8 @@ class YouTubeRepository {
     /**
      * Fetches the tracks of an album from its YouTube Music playlist URL,
      * following continuation pages (up to [MAX_ALBUM_PAGES]) so the track
-     * count and total duration cover the whole album.
+     * count and total duration cover the whole album. If pages remain past
+     * the cap the list is partial: see [isAlbumTruncated].
      * Cached in memory for [ALBUM_CACHE_TTL_MS].
      */
     suspend fun getAlbumTracks(playlistUrl: String): List<Song> =
@@ -143,6 +146,8 @@ class YouTubeRepository {
                         page = more.nextPage
                         pages++
                     }
+                    if (Page.isValid(page)) truncatedAlbums += playlistUrl
+                    else truncatedAlbums -= playlistUrl
                     items
                         .map { it.toSong() }
                         .also {
@@ -151,6 +156,9 @@ class YouTubeRepository {
                         }
                 }
         }
+
+    /** True if the last [getAlbumTracks] for [playlistUrl] stopped before the end of the album. */
+    fun isAlbumTruncated(playlistUrl: String): Boolean = playlistUrl in truncatedAlbums
 
     // ─── YouTube Trending (kiosk) ──────────────────────────────────────────────
 

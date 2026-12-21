@@ -102,6 +102,7 @@ fun AlbumDetailScreen(
                 coverUrl      = cover,
                 trackCount    = state.songs.size,
                 totalSeconds  = state.totalDurationSeconds,
+                isPartial     = state.isPartial,
                 canPlay       = state.songs.isNotEmpty(),
                 onPlayAll     = { onSongClick(state.songs, 0) },
                 onShuffle     = { onSongClick(state.songs.shuffled(), 0) },
@@ -179,6 +180,7 @@ private fun AlbumHero(
     coverUrl: String,
     trackCount: Int,
     totalSeconds: Long,
+    isPartial: Boolean,
     canPlay: Boolean,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -258,7 +260,7 @@ private fun AlbumHero(
         if (trackCount > 0) {
             Spacer(Modifier.height(4.dp))
             Text(
-                text  = albumMeta(trackCount, totalSeconds),
+                text  = albumMeta(trackCount, totalSeconds, isPartial),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -339,8 +341,13 @@ private fun AlbumTrackRow(
     }
 }
 
-/** "12 tracks · 43 min", or "12 tracks · 1 h 05 min" for long albums. */
-internal fun albumMeta(trackCount: Int, totalSeconds: Long): String {
+/**
+ * "12 tracks · 43 min", or "12 tracks · 1 h 05 min" for long albums.
+ * When only part of the album was loaded ([isPartial]) it reads "500+ tracks"
+ * and omits the duration, which would not be the album total.
+ */
+internal fun albumMeta(trackCount: Int, totalSeconds: Long, isPartial: Boolean = false): String {
+    if (isPartial) return "$trackCount+ tracks"
     val tracks = "$trackCount track${if (trackCount > 1) "s" else ""}"
     if (totalSeconds <= 0) return tracks
     val totalMinutes = (totalSeconds + 30) / 60

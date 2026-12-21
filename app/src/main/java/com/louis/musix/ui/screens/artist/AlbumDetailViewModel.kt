@@ -21,6 +21,8 @@ data class AlbumDetailUiState(
     val error: String?                 = null,
     /** Other albums by the same artist ("More by …" section). */
     val moreAlbums: List<ArtistAlbum>  = emptyList(),
+    /** True when only part of a very long album was loaded (count/duration are not totals). */
+    val isPartial: Boolean             = false,
 ) {
     /** Total running time in seconds. */
     val totalDurationSeconds: Long get() = songs.sumOf { it.durationSeconds.coerceAtLeast(0) }
@@ -58,6 +60,7 @@ class AlbumDetailViewModel(
                     _uiState.update {
                         it.copy(
                             songs     = songs,
+                            isPartial = youtubeRepo.isAlbumTruncated(playlistUrl),
                             isLoading = false,
                             error     = if (songs.isEmpty()) "No tracks found in this album" else null,
                         )
